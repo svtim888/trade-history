@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Live P/L</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="P/L">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<!-- Live P/L viewer (read-only). Data: home PC pc_server.py -> EMQX broker (TLS) -> this page over WSS.
+     No credentials in this file: the viewer user/password is typed once and kept only in this browser (localStorage). -->
+<style>
+:root{color-scheme:dark;--bg:#000;--bar:#0d1117;--line:#262c36;--tx:#fff;--dim:#c9ced6;--mut:#8b939e;
+--grn:#4fbf6a;--red:#ef5f5f;--blu:#5b9cf0;--gold:#e0b84a;--grnbg:#06210f;--redbg:#2a0a0a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+#app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;height:38px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line);flex:none}
+header .d{font-weight:700}header .t{color:var(--dim)}header .sp{flex:1}
+.tabs{display:flex;gap:6px}.tabs button{background:none;border:1px solid var(--line);color:var(--dim);border-radius:14px;padding:3px 12px;font:inherit;font-size:13px}
+.tabs button.on{background:var(--line);color:var(--tx)}
+.st{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;color:var(--mut)}.st i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.st.live{color:var(--grn)}
+#warn{display:none;background:var(--red);color:#000;text-align:center;font-weight:700;font-size:13px;padding:2px}
+#app.warn{box-shadow:inset 0 0 0 3px var(--red)}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:0}
+.left{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+td{padding:7px 10px;border-bottom:1px solid #161a20;font-size:17px;font-weight:600;white-space:nowrap}
+td.r,th.r{text-align:right}.S{color:var(--gold)}.B{color:var(--blu)}.lot{color:var(--dim)}
+.pos{color:var(--grn)}.neg{color:var(--red)}
+tr.flash{animation:fl 2s}@keyframes fl{0%,50%{background:#3a2a10}100%{background:none}}
+.list{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.foot{font-size:12px;color:var(--mut);padding:5px 10px;border-top:1px solid var(--line)}
+.right{display:flex;flex-direction:column;min-height:0}
+.gold{display:flex;justify-content:space-between;align-items:baseline;padding:6px 12px 0}
+.gold span{color:var(--dim);font-size:13px;font-weight:600}.gold b{font-size:20px}
+svg{display:block;width:100%;flex:1;min-height:60px}
+.kv{padding:4px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:15px}.kv span{color:var(--dim)}.kv b{text-align:right}
+.total{margin-top:6px;border-top:2px solid var(--red);background:var(--redbg);padding:8px 12px;text-align:right}
+.total.up{border-color:var(--grn);background:var(--grnbg)}
+.total small{display:block;font-size:12px;font-weight:700;color:var(--dim);letter-spacing:.5px}
+.total b{display:block;font-size:38px;line-height:1.1}.total em{font-style:normal;font-size:13px;color:var(--dim)}
+#news,#wk{display:none;flex:1;overflow:auto;padding:4px 0}
+.nr{display:grid;grid-template-columns:54px 40px 12px 1fr auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #161a20}
+.nr.past{color:var(--mut)}.nr.next{background:#0f2238}.nr .dot{width:9px;height:9px;border-radius:50%}
+.nr .n{font-size:12px;color:var(--mut)}.nr .tag{font-size:12px;color:var(--mut)}.nr.next .tag{color:var(--blu);font-weight:700}
+.wkrow{display:grid;grid-template-columns:110px 1fr 90px;gap:10px;align-items:center;padding:6px 14px}
+.bar{height:10px;position:relative}.bar i{position:absolute;top:0;height:10px;border-radius:2px}
+#toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 26px;border-radius:10px;border:2px solid;text-align:center;display:none;font-weight:700;background:#000}
+#toast small{display:block;font-size:13px;opacity:.85}
+#login{position:fixed;inset:0;display:none;place-items:center;background:var(--bg);z-index:5}
+#login form{width:min(320px,calc(100vw - 32px));background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:20px}
+#login h1{font-size:18px;margin:0 0 12px}#login input{width:100%;font:inherit;font-size:16px;padding:9px 11px;margin:5px 0;border:1px solid var(--line);border-radius:8px;background:#000;color:var(--tx)}
+#login button{width:100%;margin-top:10px;font:inherit;padding:10px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700}
+#login p{font-size:12px;color:var(--mut);margin:10px 0 0}#lerr{color:var(--red);font-size:13px;min-height:16px}
+#msg{position:absolute;inset:38px 0 0;display:grid;place-items:center;color:var(--dim);pointer-events:none}
+body.portrait main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+body.portrait .left{border-right:0;border-bottom:1px solid var(--line)}
+</style></head>
+<body>
+<div id="app">
+  <header>
+    <span class="d" id="date">--</span><span class="t mono" id="clock">--:--:--</span>
+    <span class="sp"></span>
+    <div class="tabs"><button id="tP" class="on">P/L</button><button id="tN">News</button></div>
+    <span class="st" id="st"><i></i><span>OFFLINE</span></span>
+  </header>
+  <div id="warn"></div>
+  <main id="main">
+    <section class="left">
+      <div class="list"><table><thead><tr><th>EA</th><th>Side</th><th>Lot</th><th class="r">P/L $</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="foot" id="foot">–</div>
+    </section>
+    <section class="right">
+      <div class="gold"><span>GOLD M5</span><b class="mono" id="gold">–</b></div>
+      <svg id="chart" viewBox="0 0 300 110" preserveAspectRatio="none"></svg>
+      <div class="kv mono"><span>Balance</span><b id="bal">–</b><span>Equity</span><b id="eq">–</b><span>Closed today</span><b id="ct">–</b></div>
+      <div class="total" id="tot"><small>TOTAL FLOATING</small><b class="mono" id="flt">–</b><em id="fpct"></em></div>
+    </section>
+  </main>
+  <div id="news"></div>
+  <div id="wk"></div>
+  <div id="msg">connecting…</div>
+</div>
+<div id="toast"></div>
+<div id="login"><form id="lf" autocomplete="on">
+  <h1>Live P/L</h1>
+  <input id="lu" name="username" placeholder="user" autocomplete="username" autocapitalize="off" autocorrect="off" required>
+  <input id="lp" name="password" type="password" placeholder="password" autocomplete="current-password" required>
+  <div id="lerr"></div>
+  <button>Connect</button>
+  <p>Read-only viewer. Saved only in this browser.</p>
+</form></div>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const HOST = "wss://i57127fd.ala.asia-southeast1.emqxsl.com:8084/mqtt";
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 2) => (v >= 0 ? "+" : "-") + "$" + Math.abs(v).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
+const usd = v => "$" + Math.round(v).toLocaleString("en-US");
+let S = null, news = [], nowAt = 0, nowVal = 0, lastOk = 0, page = 0, known = new Set(), knownInit = false, lastEv = 0, evInit = false, client = null;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+function connect(u, p) {
+  const vid = "web-" + Math.random().toString(16).slice(2, 8), vt = "edgelab/cyd/viewer/" + vid;
+  $("msg").textContent = "connecting…"; $("msg").style.display = "grid";
+  client = mqtt.connect(HOST, { username: u, password: p, clientId: vid, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000,
+                                will: { topic: vt, payload: "0", retain: true, qos: 0 } });
+  client.on("connect", () => {
+    $("login").style.display = "none";
+    client.publish(vt, "1", { retain: true }); client.subscribe(["edgelab/cyd/state", "edgelab/cyd/news"]);
+    if (!S) $("msg").textContent = "waiting for home PC…";
+  });
+  client.on("error", e => {
+    if (/auth|Not authorized|Bad user/i.test(e.message)) { client.end(true); store.del("pl_u"); store.del("pl_p"); showLogin("wrong user / password"); }
+  });
+  client.on("message", (t, m) => { try { const d = JSON.parse(m.toString()); t.endsWith("/news") ? (news = d.news || [], drawNews()) : onState(d); } catch (e) {} });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && client.connected) client.publish(vt, "0", { retain: true }); else if (!document.hidden && client.connected) client.publish(vt, "1", { retain: true }); });
+  window.addEventListener("pagehide", () => { try { client.publish(vt, "0", { retain: true }); } catch (e) {} });
+}
+function showLogin(err) { $("login").style.display = "grid"; $("lerr").textContent = err || ""; }
+$("lf").onsubmit = e => { e.preventDefault(); const u = $("lu").value.trim(), p = $("lp").value; store.set("pl_u", u); store.set("pl_p", p); if (client) client.end(true); connect(u, p); };
+
+function onState(d) {
+  if (d.now) { nowVal = d.now; nowAt = Date.now(); }
+  if (!d.ok) return;
+  S = d; lastOk = Date.now(); $("msg").style.display = "none";
+  $("date").textContent = (d.date || "").slice(0, 10);
+  $("gold").textContent = d.gold ? d.gold.toFixed(2) : "–";
+  const bal = d.eq - d.float;
+  $("bal").textContent = usd(bal); $("eq").textContent = usd(d.eq);
+  $("ct").textContent = fmt(d.closed_today, 0); $("ct").className = d.closed_today >= 0 ? "pos" : "neg";
+  $("flt").textContent = fmt(d.float, 0); $("flt").className = "mono " + (d.float >= 0 ? "pos" : "neg");
+  $("fpct").textContent = (d.float_pct >= 0 ? "+" : "") + d.float_pct.toFixed(1) + "% of balance";
+  $("tot").classList.toggle("up", d.float >= 0);
+  const warn = d.warn && d.live; $("warn").style.display = warn ? "block" : "none"; $("warn").textContent = d.warn || "";
+  $("app").classList.toggle("warn", !!warn);
+  // rows
+  const rows = (d.pos || []).map(p => {
+    const fresh = knownInit && !known.has(p[4]);
+    return `<tr${fresh ? ' class="flash"' : ""}><td>${esc(p[0])}</td><td class="${p[1]}">${p[1]}</td><td class="lot">${esc(p[2])}</td><td class="r mono ${p[3] >= 0 ? "pos" : "neg"}">${fmt(p[3])}</td></tr>`;
+  });
+  $("rows").innerHTML = rows.join("") || `<tr><td colspan="4" style="color:var(--mut);font-weight:400">no open trades</td></tr>`;
+  known = new Set((d.pos || []).map(p => p[4])); knownInit = true;
+  $("foot").textContent = (d.pos || []).length + " open";
+  drawChart(d.c || []);
+  for (const ev of d.ev || []) { if (!evInit) { lastEv = Math.max(lastEv, ev.id); continue; } if (ev.id > lastEv) { lastEv = ev.id; toast(ev); } }
+  evInit = true;
+  if (!d.live && d.wk) drawWk(d.wk);
+  showPage();
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+function drawChart(c) {
+  const svg = $("chart"); if (!c.length) { svg.innerHTML = ""; return; }
+  let hi = Math.max(...c.map(x => x[1])), lo = Math.min(...c.map(x => x[2])); if (hi - lo < 0.5) { hi += 0.25; lo -= 0.25; }
+  const W = 300, H = 110, pad = 6, Y = v => pad + (hi - v) / (hi - lo) * (H - 2 * pad), step = W / c.length;
+  let h = "";
+  c.forEach((k, i) => {
+    const [o, hh, l, cl] = k, x = step * i + step / 2, col = cl >= o ? "var(--grn)" : "var(--red)";
+    h += `<line x1="${x}" x2="${x}" y1="${Y(hh)}" y2="${Y(l)}" stroke="${col}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
+    const t = Y(Math.max(o, cl)), b = Y(Math.min(o, cl));
+    h += `<rect x="${x - step * 0.3}" y="${t}" width="${step * 0.6}" height="${Math.max(1, b - t)}" fill="${col}"/>`;
+  });
+  const last = c[c.length - 1][3];
+  h += `<line x1="0" x2="${W}" y1="${Y(last)}" y2="${Y(last)}" stroke="var(--blu)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  svg.innerHTML = h;
+}
+function drawNews() {
+  const now = Date.now() / 1000; let nextDone = false;
+  $("news").innerHTML = news.length ? news.map(n => {
+    const past = n[5] < now - 60, next = !past && !nextDone; if (next) nextDone = true;
+    const mins = Math.round((n[5] - now) / 60);
+    const tag = past ? "done" : (mins < 60 ? "in " + Math.max(0, mins) + "m" : "in " + Math.floor(mins / 60) + "h" + String(mins % 60).padStart(2, "0"));
+    const col = past ? "var(--mut)" : (n[2] == 2 ? "#ff5050" : "#f0883e");
+    return `<div class="nr${past ? " past" : ""}${next ? " next" : ""}"><span class="mono">${n[0]}</span><span>${esc(n[1])}</span><i class="dot" style="background:${col}"></i><div>${esc(n[3])}<div class="n">${esc(n[4])}</div></div><span class="tag">${tag}</span></div>`;
+  }).join("") : `<div style="padding:30px;text-align:center;color:var(--mut)">no USD/JPY high or medium news today</div>`;
+}
+function drawWk(w) {
+  const mx = Math.max(1, ...w.ea.map(a => Math.abs(a[1])));
+  const opens = Math.max(0, w.opens_in), h = Math.floor(opens / 3600), m = Math.floor(opens % 3600 / 60);
+  $("wk").innerHTML = `<div style="padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline"><div><div style="color:var(--dim);font-size:13px">THIS WEEK</div><b class="mono ${w.net >= 0 ? "pos" : "neg"}" style="font-size:30px">${fmt(w.net, 0)}</b><div style="color:var(--dim);font-size:13px">${w.n} trades · ${w.win}% win</div></div><div style="text-align:right"><div style="color:var(--dim);font-size:13px">MARKET OPENS IN</div><b class="mono" style="font-size:26px">${h}h ${String(m).padStart(2, "0")}m</b></div></div>` +
+    w.ea.map(a => { const pct = Math.abs(a[1]) / mx * 50; return `<div class="wkrow"><span>${esc(a[0])}</span><div class="bar"><i style="${a[1] >= 0 ? "left:50%" : "right:50%"};width:${pct}%;background:${a[1] >= 0 ? "var(--grn)" : "var(--red)"}"></i></div><b class="mono ${a[1] >= 0 ? "pos" : "neg"}" style="text-align:right">${fmt(a[1], 0)}</b></div>`; }).join("");
+}
+function toast(ev) {
+  const t = $("toast"), c = ev.win ? "var(--grn)" : "var(--red)";
+  t.style.borderColor = c; t.style.color = c; t.style.background = ev.win ? "var(--grnbg)" : "var(--redbg)";
+  t.innerHTML = `<small>${esc(ev.why)}</small>${esc(ev.txt)}`; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4000);
+}
+function showPage() {
+  const wk = S && !S.live && S.wk;
+  $("main").style.display = page == 0 && !wk ? "grid" : "none";
+  $("wk").style.display = page == 0 && wk ? "block" : "none";
+  $("news").style.display = page == 1 ? "block" : "none";
+  $("tP").classList.toggle("on", page == 0); $("tN").classList.toggle("on", page == 1);
+}
+$("tP").onclick = () => { page = 0; showPage(); }; $("tN").onclick = () => { page = 1; drawNews(); showPage(); };
+let tx = null; document.addEventListener("touchstart", e => tx = e.touches[0].clientX, {passive: true});
+document.addEventListener("touchend", e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (dx < -60) { page = 1; drawNews(); showPage(); } else if (dx > 60) { page = 0; showPage(); } tx = null; }, {passive: true});
+// clock / status 1 Hz
+setInterval(() => {
+  if (nowVal) { const s = Math.floor((nowVal * 1000 + (Date.now() - nowAt)) / 1000 + 7 * 3600) % 86400; $("clock").textContent = [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":"); }
+  const online = Date.now() - lastOk < 12000, st = $("st");
+  st.className = "st" + (online && S && S.live ? " live" : ""); st.lastChild.textContent = !online ? "OFFLINE" : (S.live ? "LIVE" : "CLOSED");
+  if (page == 1 && Date.now() % 30000 < 1000) drawNews();
+}, 1000);
+// layout + keep screen on
+const orient = () => document.body.classList.toggle("portrait", innerHeight > innerWidth); addEventListener("resize", orient); orient();
+let lock = null; async function wake() { try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } } catch (e) {} }
+document.addEventListener("click", wake); document.addEventListener("touchend", wake); document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+// start
+const u = store.get("pl_u"), p = store.get("pl_p");
+if (u && p) connect(u, p); else showLogin();
+</script>
+</body></html>
