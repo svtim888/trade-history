@@ -35,13 +35,13 @@ header .t{color:var(--cya)}header .sp{flex:1}
 main{flex:1;display:flex;min-height:0}
 .left{flex:1;display:flex;flex-direction:column;min-width:0}
 .right{flex:1;display:flex;flex-direction:column;min-width:0;padding:calc(var(--u)*4) calc(var(--u)*4) calc(var(--u)*6) calc(var(--u)*5)}
-.th,.tr{display:grid;grid-template-columns:2fr .6fr 1.4fr 3fr;align-items:center;padding:0 calc(var(--u)*4)}
+.th,.tr{display:grid;grid-template-columns:2fr 1.4fr 3fr;align-items:center;padding:0 calc(var(--u)*4)}
 .th{color:var(--dim);font-size:calc(var(--u)*12.5);height:calc(var(--u)*13);margin-top:calc(var(--u)*2)}
 .r{text-align:right}
 .list{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:calc(var(--u)*1)}
 .tr{height:calc(var(--u)*19);border-top:1px solid var(--row);white-space:nowrap}.tr:first-child{border-top:0}
 .tr span{overflow:hidden;text-overflow:clip}
-.tr .lot{color:var(--dim);font-size:calc(var(--u)*21)}
+.tr .lot{font-size:calc(var(--u)*25)}
 .S{color:var(--gold)}.B{color:var(--blu)}.pos{color:var(--grn)}.neg{color:var(--red)}
 .tr.flash{animation:fl .5s steps(1) 4}@keyframes fl{0%{background:#634a2c}50%{background:none}}
 .card{border:1px solid;border-radius:calc(var(--u)*3)}
@@ -93,7 +93,7 @@ body.portrait .left{flex:1.1;min-height:0}body.portrait .right{flex:1}
   <div class="gh"></div>
   <main id="main">
     <section class="left">
-      <div class="th"><span>EA</span><span>B/S</span><span>LOT</span><span class="r">P/L $</span></div>
+      <div class="th"><span>EA</span><span>LOT</span><span class="r">P/L $</span></div>
       <div class="gh"></div>
       <div class="list" id="rows"></div>
       <div class="card up" id="ctc"><span>Closed today</span><b id="ct">–</b></div>
@@ -181,7 +181,7 @@ function onState(d) {
   // rows
   const rows = (d.pos || []).map(p => {
     const fresh = knownInit && !known.has(p[4]), wide = Math.abs(p[3]) >= 1000;
-    return `<div class="tr${fresh ? " flash" : ""}"><span>${esc(p[0])}</span><span class="${p[1]}">${p[1]}</span><span class="lot">${esc(p[2])}</span><span class="r ${p[3] >= 0 ? "pos" : "neg"}">${fmt(p[3], wide ? 0 : 2).replace("$", "")}</span></div>`;
+    return `<div class="tr${fresh ? " flash" : ""}"><span>${esc(p[0])}</span><span class="lot ${p[1]}">${esc(lotS(p[2]))}</span><span class="r ${p[3] >= 0 ? "pos" : "neg"}">${fmt(p[3], wide ? 0 : 2).replace("$", "")}</span></div>`;
   });
   $("rows").innerHTML = rows.join("") || `<div class="tr" style="color:var(--dim)">no open trades</div>`;
   known = new Set((d.pos || []).map(p => p[4])); knownInit = true;
@@ -192,6 +192,7 @@ function onState(d) {
   if (!d.live && d.wk) drawWk(d.wk);
   showPage(); drawStatus();
 }
+function lotS(l) { l = String(l); return l.includes(".") ? l.replace(/0+$/, "").replace(/\.$/, "") : l; }   // 0.10 -> 0.1, 2.00 -> 2 ; colour = side (B blue, S gold)
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 function drawChart() {
   $("tfn").textContent = TF[tf][1];
