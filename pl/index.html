@@ -43,7 +43,7 @@ main{flex:1;display:flex;min-height:0}
 .tr span{overflow:hidden;text-overflow:clip}
 .tr .lot{color:var(--dim)}
 .S{color:var(--gold)}.B{color:var(--blu)}.pos{color:var(--grn)}.neg{color:var(--red)}
-.near{justify-self:end;animation:nr .8s steps(1) infinite;padding:0 calc(var(--u)*2)}@keyframes nr{0%{background:var(--red);color:var(--bg)}50%{background:none}}   /* near SL: blink like the CYD */
+.near{animation:nr .8s steps(1) infinite}@keyframes nr{50%{visibility:hidden}}   /* near SL: number blinks like the CYD */
 .tr.flash{animation:fl .5s steps(1) 4}@keyframes fl{0%{background:#634a2c}50%{background:none}}
 .card{border:1px solid;border-radius:calc(var(--u)*3)}
 #ctc{margin:calc(var(--u)*2) calc(var(--u)*4);height:calc(var(--u)*22);display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--u)*6);flex:none}
