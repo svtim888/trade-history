@@ -58,6 +58,10 @@ svg{display:block;width:100%;flex:1;min-height:40px;margin:calc(var(--u)*3) 0 ca
 .kv{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:calc(var(--u)*2);padding:calc(var(--u)*4) calc(var(--u)*0) calc(var(--u)*4);flex:none}
 .kv span{color:var(--dim);font-size:calc(var(--u)*12.5)}.kv b{font-weight:400;text-align:right}
 .right .gh{margin:0}
+/* 12-08 miner stats (replace the candles): one row of 3 cells so short iPhone screens keep the TOTAL card visible */
+.mine{display:none;grid-template-columns:1.1fr 1.1fr .8fr;flex:1 0 auto;align-content:center;padding:calc(var(--u)*3) 0}
+.mine div{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}.mine div:first-child{align-items:flex-start}
+.mine span{color:var(--dim);font-size:calc(var(--u)*12.5)}.mine span i{font-style:normal}.mine b{font-weight:400;font-size:calc(var(--u)*18.75)}
 #tot{margin-top:calc(var(--u)*5);flex:none;padding:calc(var(--u)*4) calc(var(--u)*6) calc(var(--u)*4);border-radius:calc(var(--u)*4);display:grid;grid-template-columns:auto 1fr;grid-template-areas:"s s" "bot amt" "p p";align-items:center}
 #tot small{grid-area:s;text-align:right;font-size:calc(var(--u)*12.5)}
 #tot canvas{grid-area:bot;width:calc(var(--u)*24);height:calc(var(--u)*24);image-rendering:pixelated}
@@ -105,7 +109,7 @@ body.portrait .left{flex:1.1;min-height:0}body.portrait .right{flex:1}
     <section class="right">
       <div class="gold"><span id="tfn">GOLD M5</span><b id="gold">–</b></div>
       <svg id="chart" viewBox="0 0 300 110" preserveAspectRatio="none" shape-rendering="crispEdges"></svg>
-      <div class="kv" id="mine" style="display:none;flex:1;align-content:center"><span>HASH <i id="mdot">●</i></span><b id="mkhs" style="color:var(--cya)">–</b><span>BEST</span><b id="mbest">–</b><span>SHARE</span><b id="macc">–</b></div>
+      <div class="mine" id="mine"><div><span>HASH <i id="mdot">●</i></span><b id="mkhs" style="color:var(--cya)">–</b></div><div><span>BEST</span><b id="mbest">–</b></div><div><span>SHARE</span><b id="macc">–</b></div></div>
       <div class="gh"></div>
       <div class="kv"><span>Balance</span><b id="bal">–</b><span>Equity</span><b id="eq">–</b></div>
       <div class="gh"></div>
