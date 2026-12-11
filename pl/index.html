@@ -284,9 +284,10 @@ function drawMiner() {
     ["POWER", d.w.toFixed(1) + "W"], ["EFFIC", (hk > 0 ? d.w / (hk / 1000) : 0).toFixed(1) + "J/T"],
     ["ERROR", d.err.toFixed(2) + "%", d.err >= 2 ? "var(--red)" : d.err >= 1 ? "var(--gold)" : ""]];
   const la = (d.lsa || 0) + age, lst = d.ls ? si(d.ls) + " " + (la < 60 ? Math.floor(la) + "s" : la < 3600 ? Math.floor(la / 60) + "m" : Math.floor(la / 3600) + "h") : "--";
-  const R = [["CHIP/VR", Math.round(d.t) + "/" + Math.round(d.vr) + "C", d.t >= 70 || d.vr >= 90 ? "var(--red)" : d.t >= 65 || d.vr >= 80 ? "var(--gold)" : "var(--grn)", d.t >= 70 || d.vr >= 90],
+  const R = [["CHIP", Math.round(d.t) + "C", d.t >= 70 ? "var(--red)" : d.t >= 65 ? "var(--gold)" : "var(--grn)", d.t >= 70],
+    ["VR", Math.round(d.vr) + "C", d.vr >= 90 ? "var(--red)" : d.vr >= 80 ? "var(--gold)" : "var(--grn)", d.vr >= 90],
     ["FAN", d.fan + "% " + d.rpm], ["SHARE", m.acc + "/" + d.rej], ["LAST SHR", lst], ["BEST", m.blk ? "BLOCK!" : si(m.best), m.blk ? "var(--gold)" : "", !!m.blk],
-    ["BEST NOW", si(d.bs)], ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["1 IN /YR", yrs ? si(yrs) : "--"]];
+    ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["1 IN /YR", yrs ? si(yrs) : "--"]];
   const cell = r => `<div><span>${r[0]}</span><b class="${bl(r[3])}" style="color:${r[2] || ""}">${esc(r[1])}</b></div>`;
   const g = L.map(cell).join("") + R.map(cell).join("");   // landscape: 2 columns (grid flows by column), portrait: one list
   const ra = d.rsat ? new Date((d.rsat + 7 * 3600) * 1000).toISOString().slice(11, 16) : "--";
