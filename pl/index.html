@@ -117,7 +117,7 @@ body.portrait .left{flex:1.1;min-height:0}body.portrait .right{flex:1}
     <section class="right">
       <div class="gold"><span id="tfn">GOLD M5</span><b id="gold">–</b></div>
       <svg id="chart" viewBox="0 0 300 110" preserveAspectRatio="none" shape-rendering="crispEdges"></svg>
-      <div class="mine" id="mine"><div><span>HASH <i id="mdot">●</i></span><b id="mkhs" style="color:var(--cya)">–</b></div><div><span>BEST</span><b id="mbest">–</b></div><div><span>SHARE</span><b id="macc">–</b></div><div id="mtc"><span id="mtl">TEMP</span><b id="mtemp">–</b></div></div>
+      <div class="mine" id="mine"><div><span>HASH <i id="mdot">●</i></span><b id="mkhs" style="color:var(--cya)">–</b></div><div><span>BEST</span><b id="mbest">–</b></div><div><span id="mal">SHARE</span><b id="macc">–</b></div><div id="mtc"><span id="mtl">TEMP</span><b id="mtemp">–</b></div></div>
       <div class="gh"></div>
       <div class="kv"><span>Balance</span><b id="bal">–</b><span>Equity</span><b id="eq">–</b></div>
       <div class="gh"></div>
@@ -220,7 +220,7 @@ function drawChart() {
       $("mdot").style.color = m.on && m.on >= m.n ? "var(--grn)" : "var(--red)"; $("mdot").style.fontStyle = "normal";
       $("mkhs").textContent = m.on ? si(m.hs) : "--"; $("mkhs").style.color = m.on ? "var(--cya)" : "var(--mut)";
       $("mbest").textContent = m.blk ? "BLOCK!" : si(m.best); $("mbest").style.color = m.blk ? "var(--gold)" : ""; $("mbest").classList.toggle("mblink", !!m.blk);
-      $("macc").textContent = m.acc;
+      $("mal").textContent = "LAST"; $("macc").textContent = m.d && m.d.ls ? si(m.d.ls) : "--";   // 12-11 user: last share difficulty instead of count
       const w = m.w && m.w != "HOT"; $("mtl").textContent = w ? "WARN" : "TEMP";
       $("mtemp").textContent = w ? m.w : (m.on ? m.t + "C" : "--"); $("mtemp").style.color = w || m.t >= 70 ? "var(--red)" : "";
       $("mtemp").classList.toggle("mblink", w || m.t >= 70);
@@ -228,7 +228,7 @@ function drawChart() {
     }
     $("mdot").style.color = m.on ? "var(--grn)" : "var(--mut)"; $("mdot").style.fontStyle = "normal";
     $("mkhs").textContent = m.on ? m.khs.toFixed(1) + "k" : "--"; $("mkhs").style.color = m.on ? "var(--cya)" : "var(--mut)";
-    $("mbest").textContent = m.best >= 1 ? m.best.toFixed(1) : m.best.toFixed(4); $("macc").textContent = m.acc;
+    $("mbest").textContent = m.best >= 1 ? m.best.toFixed(1) : m.best.toFixed(4); $("mal").textContent = "SHARE"; $("macc").textContent = m.acc;
     return;
   }
   $("tfn").textContent = TF[tf][1];
