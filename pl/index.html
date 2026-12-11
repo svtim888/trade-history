@@ -277,15 +277,15 @@ let mAt = 0;
 function drawMiner() {
   const m = S && S.mine, d = m && m.d; if (!d) { $("mp").innerHTML = `<div style="padding:30px;text-align:center;color:var(--dim)">waiting for Bitaxe data…</div>`; return; }
   const age = (Date.now() - mAt) / 1000, hk = d.h10 > 0 ? d.h10 : d.h1, on = m.on > 0, bl = c => c ? " mblink" : "";
-  const col = (v, warn, bad) => v >= bad ? "var(--red)" : v >= warn ? "var(--gold)" : "var(--grn)";
   const yrs = d.nd > 0 && hk > 0 ? d.nd * 4294967296 / (hk * 1e9 * 31536000) : 0;
   const L = [["HASH 1m", on ? si(d.h1 * 1e9) : "--", on ? "var(--cya)" : "var(--mut)"], ["AVG 10m", si(d.h10 * 1e9)],
     ["OF EXPECT", (d.ex > 0 ? Math.round(100 * hk / d.ex) : 0) + "%", d.ex > 0 && hk < 0.9 * d.ex ? "var(--gold)" : ""], ["FREQ", d.f + "MHz"],
     ["CORE", (d.mva / 1000).toFixed(3) + "V"], ["INPUT", (d.vin / 1000).toFixed(2) + "V", d.vin && d.vin < 4900 ? "var(--gold)" : ""],
     ["POWER", d.w.toFixed(1) + "W"], ["EFFIC", (hk > 0 ? d.w / (hk / 1000) : 0).toFixed(1) + "J/T"],
     ["ERROR", d.err.toFixed(2) + "%", d.err >= 2 ? "var(--red)" : d.err >= 1 ? "var(--gold)" : ""]];
-  const R = [["CHIP", Math.round(d.t) + "C", col(d.t, 65, 70), d.t >= 70], ["VR", Math.round(d.vr) + "C", col(d.vr, 80, 90), d.vr >= 90],
-    ["FAN", d.fan + "% " + d.rpm], ["SHARE", m.acc + "/" + d.rej], ["BEST", m.blk ? "BLOCK!" : si(m.best), m.blk ? "var(--gold)" : "", !!m.blk],
+  const la = (d.lsa || 0) + age, lst = d.ls ? si(d.ls) + " " + (la < 60 ? Math.floor(la) + "s" : la < 3600 ? Math.floor(la / 60) + "m" : Math.floor(la / 3600) + "h") : "--";
+  const R = [["CHIP/VR", Math.round(d.t) + "/" + Math.round(d.vr) + "C", d.t >= 70 || d.vr >= 90 ? "var(--red)" : d.t >= 65 || d.vr >= 80 ? "var(--gold)" : "var(--grn)", d.t >= 70 || d.vr >= 90],
+    ["FAN", d.fan + "% " + d.rpm], ["SHARE", m.acc + "/" + d.rej], ["LAST SHR", lst], ["BEST", m.blk ? "BLOCK!" : si(m.best), m.blk ? "var(--gold)" : "", !!m.blk],
     ["BEST NOW", si(d.bs)], ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["1 IN /YR", yrs ? si(yrs) : "--"]];
   const cell = r => `<div><span>${r[0]}</span><b class="${bl(r[3])}" style="color:${r[2] || ""}">${esc(r[1])}</b></div>`;
   const g = L.map(cell).join("") + R.map(cell).join("");   // landscape: 2 columns (grid flows by column), portrait: one list
