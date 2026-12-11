@@ -69,12 +69,18 @@ svg{display:block;width:100%;flex:1;min-height:40px;margin:calc(var(--u)*3) 0 ca
 #tot canvas{grid-area:bot;width:calc(var(--u)*24);height:calc(var(--u)*24);image-rendering:pixelated}
 #tot b{grid-area:amt;text-align:right;font-weight:400;font-size:calc(var(--u)*37.5);line-height:1.15}
 #tot em{grid-area:p;text-align:right;font-style:normal;font-size:calc(var(--u)*12.5)}
-#news,#wk{display:none;flex:1;overflow:auto;padding:calc(var(--u)*2) 0}
+#news,#wk,#mp{display:none;flex:1;overflow:auto;padding:calc(var(--u)*2) 0}
 .nr{display:grid;grid-template-columns:4.2em 2.6em .7em 1fr auto;gap:calc(var(--u)*5);align-items:center;padding:calc(var(--u)*3) calc(var(--u)*6);border-bottom:1px solid var(--row)}
 .nr.past{color:var(--mut)}.nr.next{background:#1f3050}.nr .dot{width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%}
 .nr .n,.nr .tag{font-size:calc(var(--u)*12.5);color:var(--dim)}.nr.past .n,.nr.past .tag{color:var(--mut)}.nr.next .tag{color:var(--cya)}
 .wkrow{display:grid;grid-template-columns:5em 1fr 5em;gap:calc(var(--u)*6);align-items:center;padding:calc(var(--u)*2) calc(var(--u)*8)}
 .bar{height:calc(var(--u)*6);position:relative}.bar i{position:absolute;top:0;height:100%}
+/* 12-11 miner detail page (tap the miner panel), same rows as the CYD */
+#mp .g{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(9,auto);grid-auto-flow:column;column-gap:calc(var(--u)*14);padding:calc(var(--u)*2) calc(var(--u)*8)}
+#mp .g div{display:flex;justify-content:space-between;align-items:center;height:calc(var(--u)*20);border-bottom:1px solid var(--row)}
+#mp span{color:var(--dim);font-size:calc(var(--u)*12.5)}#mp b{font-weight:400}
+#mp .f{display:flex;justify-content:space-between;flex-wrap:wrap;gap:calc(var(--u)*4);padding:calc(var(--u)*4) calc(var(--u)*8);color:var(--dim);font-size:calc(var(--u)*12.5)}
+.mine{cursor:pointer}body.portrait #mp .g{grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row}
 #toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:calc(var(--u)*8) calc(var(--u)*16);border-radius:calc(var(--u)*4);border:2px solid;text-align:center;display:none;font-size:calc(var(--u)*25)}
 #toast small{display:block;font-size:calc(var(--u)*12.5);opacity:.85}
 #login{position:fixed;inset:0;display:none;place-items:center;background:var(--bg);z-index:5}
@@ -120,6 +126,7 @@ body.portrait .left{flex:1.1;min-height:0}body.portrait .right{flex:1}
   </main>
   <div id="news"></div>
   <div id="wk"></div>
+  <div id="mp"></div>
   <div id="msg">connecting…</div>
 </div>
 <div id="toast"></div>
@@ -194,7 +201,7 @@ function onState(d) {
   $("rows").innerHTML = rows.join("") || `<div class="tr" style="color:var(--dim)">no open trades</div>`;
   known = new Set((d.pos || []).map(p => p[4])); knownInit = true;
   $("foot").textContent = (d.pos || []).length ? (d.pos || []).length + " open" : "no open trades";
-  drawChart();
+  drawChart(); mAt = Date.now(); if (page == 2) drawMiner();
   for (const ev of d.ev || []) { if (!evInit) { lastEv = Math.max(lastEv, ev.id); continue; } if (ev.id > lastEv) { lastEv = ev.id; toast(ev); } }
   evInit = true;
   if (!d.live && d.wk) drawWk(d.wk);
@@ -264,14 +271,39 @@ function toast(ev) {
   t.innerHTML = `<small>${esc(ev.why)}</small>${esc(ev.txt)}`; t.style.display = "block";
   clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4000);
 }
+// 12-11 miner detail page: tap the miner panel; tap anywhere / swipe right = back
+function dur(s) { s = Math.max(0, Math.floor(s)); return s < 86400 ? [s / 3600, s / 60 % 60, s % 60].map((x, i) => String(Math.floor(x)).padStart(i ? 2 : 1, "0")).join(":") : Math.floor(s / 86400) + "d " + String(Math.floor(s / 3600 % 24)).padStart(2, "0") + "h"; }
+let mAt = 0;
+function drawMiner() {
+  const m = S && S.mine, d = m && m.d; if (!d) { $("mp").innerHTML = `<div style="padding:30px;text-align:center;color:var(--dim)">waiting for Bitaxe data…</div>`; return; }
+  const age = (Date.now() - mAt) / 1000, hk = d.h10 > 0 ? d.h10 : d.h1, on = m.on > 0, bl = c => c ? " mblink" : "";
+  const col = (v, warn, bad) => v >= bad ? "var(--red)" : v >= warn ? "var(--gold)" : "var(--grn)";
+  const yrs = d.nd > 0 && hk > 0 ? d.nd * 4294967296 / (hk * 1e9 * 31536000) : 0;
+  const L = [["HASH 1m", on ? si(d.h1 * 1e9) : "--", on ? "var(--cya)" : "var(--mut)"], ["AVG 10m", si(d.h10 * 1e9)],
+    ["OF EXPECT", (d.ex > 0 ? Math.round(100 * hk / d.ex) : 0) + "%", d.ex > 0 && hk < 0.9 * d.ex ? "var(--gold)" : ""], ["FREQ", d.f + "MHz"],
+    ["CORE", (d.mva / 1000).toFixed(3) + "V"], ["INPUT", (d.vin / 1000).toFixed(2) + "V", d.vin && d.vin < 4900 ? "var(--gold)" : ""],
+    ["POWER", d.w.toFixed(1) + "W"], ["EFFIC", (hk > 0 ? d.w / (hk / 1000) : 0).toFixed(1) + "J/T"],
+    ["ERROR", d.err.toFixed(2) + "%", d.err >= 2 ? "var(--red)" : d.err >= 1 ? "var(--gold)" : ""]];
+  const R = [["CHIP", Math.round(d.t) + "C", col(d.t, 65, 70), d.t >= 70], ["VR", Math.round(d.vr) + "C", col(d.vr, 80, 90), d.vr >= 90],
+    ["FAN", d.fan + "% " + d.rpm], ["SHARE", m.acc + "/" + d.rej], ["BEST", m.blk ? "BLOCK!" : si(m.best), m.blk ? "var(--gold)" : "", !!m.blk],
+    ["BEST NOW", si(d.bs)], ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["1 IN /YR", yrs ? si(yrs) : "--"]];
+  const cell = r => `<div><span>${r[0]}</span><b class="${bl(r[3])}" style="color:${r[2] || ""}">${esc(r[1])}</b></div>`;
+  const g = L.map(cell).join("") + R.map(cell).join("");   // landscape: 2 columns (grid flows by column), portrait: one list
+  const ra = d.rsat ? new Date((d.rsat + 7 * 3600) * 1000).toISOString().slice(11, 16) : "--";
+  $("mp").innerHTML = `<div class="g">${g}</div><div class="f"><span style="color:${d.fb ? "var(--gold)" : ""}">${esc(d.pool)}${d.fb ? " FALLBACK" : ""}</span><span>pool sees ${si(d.ph * 1e9)} · wifi ${d.rssi}</span><span>restarts ${d.rs} · last ${ra}</span>` +
+    (m.w ? `<span class="mblink" style="color:var(--red)">${esc(m.w)}</span>` : `<span style="color:var(--mut)">tap = back</span>`) + `</div>`;
+}
+$("mine").onclick = e => { if (S && S.mine && S.mine.src == "axe") { e.stopPropagation(); page = 2; drawMiner(); showPage(); } };
+$("mp").onclick = () => { page = 0; showPage(); };
 function showPage() {
   const wk = S && !S.live && S.wk;
   $("main").style.display = page == 0 && !wk ? "flex" : "none";
   $("wk").style.display = page == 0 && wk ? "block" : "none";
   $("news").style.display = page == 1 ? "block" : "none";
+  $("mp").style.display = page == 2 ? "block" : "none";
   [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i == page));
 }
-$("dots").onclick = () => { page = 1 - page; if (page) drawNews(); showPage(); };
+$("dots").onclick = () => { page = page ? 0 : 1; if (page) drawNews(); showPage(); };
 let tx = null; document.addEventListener("touchstart", e => tx = e.touches[0].clientX, {passive: true});
 document.addEventListener("touchend", e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (dx < -60) { page = 1; drawNews(); showPage(); } else if (dx > 60) { page = 0; showPage(); } tx = null; }, {passive: true});
 function drawStatus() {
@@ -284,6 +316,7 @@ setInterval(() => {
   if (nowVal) { const s = Math.floor((nowVal * 1000 + (Date.now() - nowAt)) / 1000 + 7 * 3600) % 86400; $("clock").textContent = [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":"); }
   drawStatus();
   if (page == 1 && Date.now() % 30000 < 1000) drawNews();
+  if (page == 2) drawMiner();
 }, 1000);
 // layout + keep screen on
 const orient = () => document.body.classList.toggle("portrait", innerHeight > innerWidth); addEventListener("resize", orient); orient();
