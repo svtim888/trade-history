@@ -296,6 +296,7 @@ function drawMiner() {
 }
 $("mine").onclick = e => { if (S && S.mine && S.mine.src == "axe") { e.stopPropagation(); page = 2; drawMiner(); showPage(); } };
 $("mp").onclick = () => { page = 0; showPage(); };
+$("wk").onclick = () => { if (S && S.mine && S.mine.src == "axe") { page = 2; drawMiner(); showPage(); } };   // 12-12 weekend summary: tap = miner page
 function showPage() {
   const wk = S && !S.live && S.wk;
   $("main").style.display = page == 0 && !wk ? "flex" : "none";
