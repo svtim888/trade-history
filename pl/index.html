@@ -220,7 +220,7 @@ function drawChart() {
       $("mdot").style.color = m.on && m.on >= m.n ? "var(--grn)" : "var(--red)"; $("mdot").style.fontStyle = "normal";
       $("mkhs").textContent = m.on ? si(m.hs) : "--"; $("mkhs").style.color = m.on ? "var(--cya)" : "var(--mut)";
       $("mbest").textContent = m.blk ? "BLOCK!" : si(m.best); $("mbest").style.color = m.blk ? "var(--gold)" : ""; $("mbest").classList.toggle("mblink", !!m.blk);
-      $("mal").textContent = "LAST"; $("macc").textContent = m.d && m.d.ls ? si(m.d.ls) : "--";   // 12-11 user: last share difficulty instead of count
+      $("mal").textContent = "LAST"; $("macc").textContent = (m.d || m.d2) && (m.d || m.d2).ls ? si((m.d || m.d2).ls) : "--";   // 12-11 user: last share difficulty instead of count
       const w = m.w && m.w != "HOT"; $("mtl").textContent = w ? "WARN" : "TEMP";
       $("mtemp").textContent = w ? m.w : (m.on ? m.t + "C" : "--"); $("mtemp").style.color = w || m.t >= 70 ? "var(--red)" : "";
       $("mtemp").classList.toggle("mblink", w || m.t >= 70);
@@ -273,30 +273,30 @@ function toast(ev) {
 }
 // 12-11 miner detail page: tap the miner panel; tap anywhere / swipe right = back
 function dur(s) { s = Math.max(0, Math.floor(s)); return s < 86400 ? [s / 3600, s / 60 % 60, s % 60].map((x, i) => String(Math.floor(x)).padStart(i ? 2 : 1, "0")).join(":") : Math.floor(s / 86400) + "d " + String(Math.floor(s / 3600 % 24)).padStart(2, "0") + "h"; }
-let mAt = 0;
+let mAt = 0, mk = "d";   // 12-13 mk = which miner: "d" = BTC, "d2" = BCH (second Bitaxe or the same one switched to BCH)
+function minerOpen() { const m = S && S.mine; mk = m && !m.d && m.d2 ? "d2" : "d"; page = 2; drawMiner(); showPage(); }
 function drawMiner() {
-  const m = S && S.mine, d = m && m.d; if (!d) { $("mp").innerHTML = `<div style="padding:30px;text-align:center;color:var(--dim)">waiting for Bitaxe data…</div>`; return; }
+  const m = S && S.mine, d = m && m[mk]; if (!d) { $("mp").innerHTML = `<div style="padding:30px;text-align:center;color:var(--dim)">waiting for Bitaxe data…</div>`; return; }
   const age = (Date.now() - mAt) / 1000, hk = d.h10 > 0 ? d.h10 : d.h1, on = m.on > 0, bl = c => c ? " mblink" : "";
-  const yrs = d.nd > 0 && hk > 0 ? d.nd * 4294967296 / (hk * 1e9 * 31536000) : 0;
   const L = [["HASH 1m", on ? si(d.h1 * 1e9) : "--", on ? "var(--cya)" : "var(--mut)"], ["AVG 10m", si(d.h10 * 1e9)],
     ["OF EXPECT", (d.ex > 0 ? Math.round(100 * hk / d.ex) : 0) + "%", d.ex > 0 && hk < 0.9 * d.ex ? "var(--gold)" : ""], ["FREQ", d.f + "MHz"],
     ["CORE", (d.mva / 1000).toFixed(3) + "V"], ["INPUT", (d.vin / 1000).toFixed(2) + "V", d.vin && d.vin < 4900 ? "var(--gold)" : ""],
     ["POWER", d.w.toFixed(1) + "W"], ["EFFIC", (hk > 0 ? d.w / (hk / 1000) : 0).toFixed(1) + "J/T"],
     ["ERROR", d.err.toFixed(2) + "%", d.err >= 2 ? "var(--red)" : d.err >= 1 ? "var(--gold)" : ""]];
-  const la = (d.lsa || 0) + age, lst = d.ls ? si(d.ls) + " " + (la < 60 ? Math.floor(la) + "s" : la < 3600 ? Math.floor(la / 60) + "m" : Math.floor(la / 3600) + "h") : "--";
-  const R = [["CHIP", Math.round(d.t) + "C", d.t >= 70 ? "var(--red)" : d.t >= 65 ? "var(--gold)" : "var(--grn)", d.t >= 70],
+    const R = [["CHIP", Math.round(d.t) + "C", d.t >= 70 ? "var(--red)" : d.t >= 65 ? "var(--gold)" : "var(--grn)", d.t >= 70],
     ["VR", Math.round(d.vr) + "C", d.vr >= 90 ? "var(--red)" : d.vr >= 80 ? "var(--gold)" : "var(--grn)", d.vr >= 90],
-    ["FAN", d.fan + "% " + d.rpm], ["SHARE", m.acc + "/" + d.rej], ["LAST SHR", lst], ["BEST", m.blk ? "BLOCK!" : si(m.best), m.blk ? "var(--gold)" : "", !!m.blk],
-    ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["1 IN /YR", yrs ? si(yrs) : "--"]];
+    ["FAN", d.fan + "% " + d.rpm], ["SHARE", (d.acc ?? m.acc) + "/" + d.rej], ["SHR/SESS", (d.ls ? si(d.ls) : "--") + "/" + si(d.bs || 0)],
+    ["BEST", (d.blk ?? m.blk) ? "BLOCK!" : si(d.best ?? m.best), (d.blk ?? m.blk) ? "var(--gold)" : "", !!(d.blk ?? m.blk)],
+    ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["COIN", mk == "d2" ? "BCH" : "BTC", mk == "d2" ? "var(--grn)" : "var(--gold)"]];   // 12-13 user: coin instead of odds
   const cell = r => `<div><span>${r[0]}</span><b class="${bl(r[3])}" style="color:${r[2] || ""}">${esc(r[1])}</b></div>`;
   const g = L.map(cell).join("") + R.map(cell).join("");   // landscape: 2 columns (grid flows by column), portrait: one list
   const ra = d.rsat ? new Date((d.rsat + 7 * 3600) * 1000).toISOString().slice(11, 16) : "--";
   $("mp").innerHTML = `<div class="g">${g}</div><div class="f"><span style="color:${d.fb ? "var(--gold)" : ""}">${esc(d.pool)}${d.fb ? " FALLBACK" : ""}</span><span>pool sees ${si(d.ph * 1e9)} · wifi ${d.rssi}</span><span>restarts ${d.rs} · last ${ra}</span>` +
-    (m.w ? `<span class="mblink" style="color:var(--red)">${esc(m.w)}</span>` : `<span style="color:var(--mut)">tap = back</span>`) + `</div>`;
+    (m.w ? `<span class="mblink" style="color:var(--red)">${esc(m.w)}</span>` : `<span style="color:var(--mut)">tap = ${mk == "d" && m.d2 ? "BCH" : "back"}</span>`) + `</div>`;
 }
-$("mine").onclick = e => { if (S && S.mine && S.mine.src == "axe") { e.stopPropagation(); page = 2; drawMiner(); showPage(); } };
-$("mp").onclick = () => { page = 0; showPage(); };
-$("wk").onclick = () => { if (S && S.mine && S.mine.src == "axe") { page = 2; drawMiner(); showPage(); } };   // 12-12 weekend summary: tap = miner page
+$("mine").onclick = e => { if (S && S.mine && S.mine.src == "axe") { e.stopPropagation(); minerOpen(); } };
+$("mp").onclick = () => { if (mk == "d" && S && S.mine && S.mine.d2) { mk = "d2"; drawMiner(); } else { page = 0; showPage(); } };   // 12-13 BTC page -> BCH page -> back
+$("wk").onclick = () => { if (S && S.mine && S.mine.src == "axe") minerOpen(); };   // 12-12 weekend summary: tap = miner page   // 12-12 weekend summary: tap = miner page
 function showPage() {
   const wk = S && !S.live && S.wk;
   $("main").style.display = page == 0 && !wk ? "flex" : "none";
