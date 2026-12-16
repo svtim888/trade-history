@@ -220,7 +220,8 @@ function drawChart() {
       $("mdot").style.color = m.on && m.on >= m.n ? "var(--grn)" : "var(--red)"; $("mdot").style.fontStyle = "normal";
       $("mkhs").textContent = m.on ? si(m.hs) : "--"; $("mkhs").style.color = m.on ? "var(--cya)" : "var(--mut)";
       $("mbest").textContent = m.blk ? "BLOCK!" : si(m.best); $("mbest").style.color = m.blk ? "var(--gold)" : ""; $("mbest").classList.toggle("mblink", !!m.blk);
-      $("mal").textContent = "LAST"; $("macc").textContent = (m.d || m.d2) && (m.d || m.d2).ls ? si((m.d || m.d2).ls) : "--";   // 12-11 user: last share difficulty instead of count
+      const lx = [m.d, m.d2].filter(x => x && x.ls > 0).sort((a, b) => a.lsa - b.lsa)[0];   // 12-16: newest share of either device
+      $("mal").textContent = "LAST"; $("macc").textContent = lx ? si(lx.ls) : "--";   // 12-11 user: last share difficulty instead of count
       const w = m.w && m.w != "HOT"; $("mtl").textContent = w ? "WARN" : "TEMP";
       $("mtemp").textContent = w ? m.w : (m.on ? m.t + "C" : "--"); $("mtemp").style.color = w || m.t >= 70 ? "var(--red)" : "";
       $("mtemp").classList.toggle("mblink", w || m.t >= 70);
@@ -273,7 +274,7 @@ function toast(ev) {
 }
 // 12-11 miner detail page: tap the miner panel; tap anywhere / swipe right = back
 function dur(s) { s = Math.max(0, Math.floor(s)); return s < 86400 ? [s / 3600, s / 60 % 60, s % 60].map((x, i) => String(Math.floor(x)).padStart(i ? 2 : 1, "0")).join(":") : Math.floor(s / 86400) + "d " + String(Math.floor(s / 3600 % 24)).padStart(2, "0") + "h"; }
-let mAt = 0, mk = "d";   // 12-13 mk = which miner: "d" = BTC, "d2" = BCH (second Bitaxe or the same one switched to BCH)
+let mAt = 0, mk = "d";   // 12-13 mk = which miner page ; 12-16: "d" = device #1, "d2" = device #2 (each carries its own coin)
 function minerOpen() { const m = S && S.mine; mk = m && !m.d && m.d2 ? "d2" : "d"; page = 2; drawMiner(); showPage(); }
 function drawMiner() {
   const m = S && S.mine, d = m && m[mk]; if (!d) { $("mp").innerHTML = `<div style="padding:30px;text-align:center;color:var(--dim)">waiting for Bitaxe data…</div>`; return; }
@@ -287,12 +288,12 @@ function drawMiner() {
     ["VR", Math.round(d.vr) + "C", d.vr >= 90 ? "var(--red)" : d.vr >= 80 ? "var(--gold)" : "var(--grn)", d.vr >= 90],
     ["FAN", d.fan + "% " + d.rpm], ["SHARE", (d.acc ?? m.acc) + "/" + d.rej], ["SHR/SESS", (d.ls ? si(d.ls) : "--") + "/" + si(d.bs || 0)],
     ["BEST", (d.blk ?? m.blk) ? "BLOCK!" : si(d.best ?? m.best), (d.blk ?? m.blk) ? "var(--gold)" : "", !!(d.blk ?? m.blk)],
-    ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["COIN", mk == "d2" ? "BCH" : "BTC", mk == "d2" ? "var(--grn)" : "var(--gold)"]];   // 12-13 user: coin instead of odds
+    ["UPTIME", dur(d.up + age)], ["TOTAL", dur(d.tot + age)], ["COIN", `#${d.no || (mk == "d2" ? 2 : 1)} ${(d.coin || (mk == "d2" ? "bch" : "btc")).toUpperCase()}`, (d.coin || (mk == "d2" ? "bch" : "btc")) == "bch" ? "var(--grn)" : "var(--gold)"]];   // 12-16 device no + coin   // 12-13 user: coin instead of odds
   const cell = r => `<div><span>${r[0]}</span><b class="${bl(r[3])}" style="color:${r[2] || ""}">${esc(r[1])}</b></div>`;
   const g = L.map(cell).join("") + R.map(cell).join("");   // landscape: 2 columns (grid flows by column), portrait: one list
   const ra = d.rsat ? new Date((d.rsat + 7 * 3600) * 1000).toISOString().slice(11, 16) : "--";
   $("mp").innerHTML = `<div class="g">${g}</div><div class="f"><span style="color:${d.fb ? "var(--gold)" : ""}">${esc(d.pool)}${d.fb ? " FALLBACK" : ""}</span><span>pool sees ${si(d.ph * 1e9)} · wifi ${d.rssi}</span><span>restarts ${d.rs} · last ${ra}</span>` +
-    (m.w ? `<span class="mblink" style="color:var(--red)">${esc(m.w)}</span>` : `<span style="color:var(--mut)">tap = ${mk == "d" && m.d2 ? "BCH" : "back"}</span>`) + `</div>`;
+    (m.w ? `<span class="mblink" style="color:var(--red)">${esc(m.w)}</span>` : `<span style="color:var(--mut)">tap = ${mk == "d" && m.d2 ? "#2" : "back"}</span>`) + `</div>`;
 }
 $("mine").onclick = e => { if (S && S.mine && S.mine.src == "axe") { e.stopPropagation(); minerOpen(); } };
 $("mp").onclick = () => { if (mk == "d" && S && S.mine && S.mine.d2) { mk = "d2"; drawMiner(); } else { page = 0; showPage(); } };   // 12-13 BTC page -> BCH page -> back
